@@ -23,8 +23,30 @@ services:
       dockerfile: Dockerfile
     container_name: apko-flask-server
     network_mode: host
+    privileged: true
+    user: root
     volumes:
       - ./infra/images:/app/images
+      - ./infra/built-packages:/app/packages
+      - ./infra/keys:/app/keys
+      - ./infra/pipelines:/app/pipelines
+    environment:
+      - REGISTRY_HOST=localhost:5000
+      - ENABLE_WOLFI_SOURCE=1
+
+  melange-flask-server:
+    build:
+      context: ./infra/melange_server
+      dockerfile: Dockerfile
+    container_name: melange-flask-server
+    network_mode: host
+    privileged: true
+    user: root
+    volumes:
+      - ./infra/images:/app/images
+      - ./infra/built-packages:/app/packages
+      - ./infra/keys:/app/keys
+      - ./infra/pipelines:/app/pipelines
     environment:
       - REGISTRY_HOST=localhost:5000
       - ENABLE_WOLFI_SOURCE=1

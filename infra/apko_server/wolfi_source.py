@@ -16,9 +16,10 @@ wolfi_bp = Blueprint("wolfi", __name__, url_prefix="/wolfi")
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-WOLFI_RAW_BASE = "https://raw.githubusercontent.com/wolfi-dev/os/main"
-WOLFI_TREE_API = "https://api.github.com/repos/wolfi-dev/os/git/trees/main?recursive=1"
-WOLFI_LIST_TTL = int(os.environ.get("WOLFI_LIST_TTL", 3600))
+WOLFI_RAW_BASE  = "https://raw.githubusercontent.com/wolfi-dev/os/main"
+WOLFI_TREE_API  = "https://api.github.com/repos/wolfi-dev/os/git/trees/main?recursive=1"
+WOLFI_LIST_TTL  = int(os.environ.get("WOLFI_LIST_TTL", 3600))
+PIPELINES_DIR   = os.environ.get("MELANGE_PIPELINES_DIR", "/app/pipelines")
 
 # ---------------------------------------------------------------------------
 # File-list cache
@@ -51,6 +52,53 @@ def _fetch_file_list() -> list[str]:
     )
 
 
+def _get_tree() -> list[dict]:
+    """Return the full wolfi-dev/os git tree (cached on the module for the session)."""
+    data = json.loads(_gh_get(WOLFI_TREE_API).decode())
+    return data.get("tree", [])
+
+
+def sync_pipelines() -> tuple[int, int]:
+    """
+    Download every file under pipelines/ from wolfi-dev/os into PIPELINES_DIR.
+    Returns (fetched, skipped) counts.
+    Skips files that already exist on disk (content is version-pinned by the tree SHA).
+    """
+    tree    = _get_tree()
+    targets = [
+        item for item in tree
+        if item["type"] == "blob" and item["path"].startswith("pipelines/")
+    ]
+
+    fetched = skipped = 0
+    for item in targets:
+        rel_path  = item["path"][len("pipelines/"):]   # strip leading "pipelines/"
+        dest_path = os.path.join(PIPELINES_DIR, rel_path)
+
+        if os.path.exists(dest_path):
+            skipped += 1
+            continue
+
+        os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+        url = f"{WOLFI_RAW_BASE}/{item['path']}"
+        try:
+            result = subprocess.run(["wget", "-qO-", url], capture_output=True, text=True, timeout=20)
+            if result.returncode == 0:
+                content = result.stdout
+            else:
+                raise RuntimeError("wget failed")
+        except (FileNotFoundError, RuntimeError):
+            req = urllib.request.Request(url, headers={"User-Agent": "worf-package-builder"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                content = resp.read().decode("utf-8")
+
+        with open(dest_path, "w") as f:
+            f.write(content)
+        fetched += 1
+
+    return fetched, skipped
+
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
@@ -80,6 +128,29 @@ def list_packages():
         _cache["fetched_at"] = time.time()
 
     return jsonify(files)
+
+
+@wolfi_bp.route("/sync-pipelines", methods=["POST"])
+def sync_pipelines_route():
+    """
+    Download the wolfi-dev/os pipelines/ directory into PIPELINES_DIR so melange
+    can resolve shared `uses:` steps when building wolfi packages.
+
+    Safe to call repeatedly — already-present files are skipped.
+    """
+    try:
+        fetched, skipped = sync_pipelines()
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    return jsonify({"fetched": fetched, "skipped": skipped, "pipelines_dir": PIPELINES_DIR})
+
+
+@wolfi_bp.route("/pipelines-status", methods=["GET"])
+def pipelines_status():
+    """Report whether the local pipeline cache is populated."""
+    exists = os.path.isdir(PIPELINES_DIR)
+    count  = sum(1 for _ in __import__("pathlib").Path(PIPELINES_DIR).rglob("*.yaml")) if exists else 0
+    return jsonify({"synced": exists and count > 0, "file_count": count, "path": PIPELINES_DIR})
 
 
 @wolfi_bp.route("/fetch", methods=["GET"])

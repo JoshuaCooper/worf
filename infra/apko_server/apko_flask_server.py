@@ -122,6 +122,9 @@ def logo():
 
 app = Flask(__name__)
 
+from melange_builder import melange_bp
+app.register_blueprint(melange_bp)
+
 # Feature flag: set ENABLE_WOLFI_SOURCE=1 to activate the /wolfi/* routes
 if os.environ.get("ENABLE_WOLFI_SOURCE", "0") == "1":
     from wolfi_source import wolfi_bp

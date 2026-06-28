@@ -8,6 +8,9 @@ TODO.md
 working_list.md
 infra/apko_server/test_apko_flask_server.py
 infra/apko_server/test_package_index.py
+infra/built-packages/
+infra/keys/
+infra/pipelines/
 
 # C extensions
 *.so
