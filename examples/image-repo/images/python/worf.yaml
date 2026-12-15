@@ -1,0 +1,32 @@
+# WORF settings for this image. The apko spec is image.apko.yaml; repo-wide
+# defaults (profile, prefix, dev variant, accounts, archs) are in
+# ../../defaults.yaml. Anything set here overrides those defaults.
+apiVersion: worf.dev/v1alpha1
+kind: Image
+metadata:
+  name: python                       # must match the directory name
+  description: Minimal Python 3.14 runtime. No shell, no pip.
+  upstreamURL: https://www.python.org/
+  # Public images this one can replace (catalog info; unused for now).
+  aliases: ["python:3.14", "python:3.14-slim"]
+  owners: [platform-team]
+spec:
+  # Lands at <registry>/<repositoryPrefix>/<repository>: worf/python
+  repository: python
+
+  # Moving tags. Set only after tests pass; follow every rebuild.
+  tags: ["3.14"]
+
+  variants:
+    dev:                             # enabled by default (defaults.yaml)
+      # Added to the default dev tools (apk-tools, bash, busybox, git, wget).
+      extraPackages: [py3.14-pip]
+
+  # STUB: always passes. Real checks (e.g. `python3 --version`) come later;
+  # the slot exists so tagging is already wired as "after tests".
+  tests:
+    - name: placeholder
+      type: always-pass
+
+  # YAR: rebuild when a package in the image gets a newer version.
+  rebuild: on-package-update

@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: apk-worf
+  namespace: worf-packages
+  labels:
+    app.kubernetes.io/name: apk-worf
+    app.kubernetes.io/part-of: worf
+    worf.dev/apk-role: origin
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: apk-worf
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

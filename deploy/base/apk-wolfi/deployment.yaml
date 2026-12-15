@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apk-wolfi
+  namespace: worf-system
+  labels:
+    app.kubernetes.io/name: apk-wolfi
+    app.kubernetes.io/part-of: worf
+    worf.dev/apk-role: cache
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: apk-wolfi
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: apk-wolfi
+        app.kubernetes.io/part-of: worf
+        worf.dev/apk-role: cache
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: cgr.dev/chainguard/nginx@sha256:d660885b01f715c21d4bcece4457bef7440cbc8d349b8d5931900cb08b935bdc
+          args:
+            - -c
+            - /etc/apk-wolfi/nginx.conf
+            - -e
+            - /dev/stderr
+            - -g
+            - daemon off;
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/apk-wolfi
+              readOnly: true
+            - name: cache
+              mountPath: /var/cache/apk
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: apk-wolfi-config
+        - name: cache
+          persistentVolumeClaim:
+            claimName: apk-wolfi-cache
+        - name: tmp
+          emptyDir: {}

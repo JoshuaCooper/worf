@@ -1,0 +1,37 @@
+# A plain melange spec. WORF adds environment.contents.keyring/repositories
+# (build AND test environments) from the profile; don't set them here.
+package:
+  name: hello-worf
+  version: 0.1.0              # upstream version
+  epoch: 0                    # bump to ship a rebuild of the same version (0.1.0-r1)
+  description: Prints a greeting. Smoke test for WORF package builds.
+  copyright:
+    - license: MIT
+  dependencies:
+    runtime:
+      - busybox               # resolved from the profile's upstream (Wolfi), not @worf
+
+environment:
+  contents:
+    packages:
+      - busybox               # build-time only
+
+pipeline:
+  # Fetch the upstream source. expected-commit pins the exact code: a moved
+  # tag or a tampered download fails the build. This SHA is the SOURCE
+  # commit; the commit of this spec repo is recorded separately by WORF.
+  - uses: git-checkout
+    with:
+      repository: https://github.com/JoshuaCooper/worf-sample-src.git
+      tag: hello-worf/v${{package.version}}
+      expected-commit: 37f8e607369f113eaffe65d65cddb338b93def73
+
+  - runs: |
+      install -Dm755 hello-worf.sh "${{targets.destdir}}/usr/bin/hello-worf"
+
+# Runs in a fresh environment with the built package installed through apk,
+# so it also proves the runtime dependencies resolve.
+test:
+  pipeline:
+    - runs: |
+        hello-worf | grep -qx "hello from worf"

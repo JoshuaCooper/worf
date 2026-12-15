@@ -1,0 +1,50 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: worf-builds
+  labels:
+    app.kubernetes.io/part-of: worf
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: build-egress
+  namespace: worf-builds
+  labels:
+    app.kubernetes.io/part-of: worf
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: worf-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: apk
+      ports:
+        - { protocol: TCP, port: 8443 }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: worf-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: registry
+      ports:
+        - { protocol: TCP, port: 5000 }

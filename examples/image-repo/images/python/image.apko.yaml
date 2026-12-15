@@ -1,0 +1,19 @@
+# Minimal Python 3.14 runtime. No shell, no pip: just the interpreter, its
+# standard library, and CA certs. (The dev variant adds shell + tools.)
+#
+# Not set here (WORF adds them when rendering):
+#   keyring, repositories  <- profile (defaults.yaml: wolfi)
+#   accounts, archs        <- defaults.yaml (nonroot 65532, x86_64)
+contents:
+  packages:
+    - wolfi-baselayout
+    - ca-certificates-bundle
+    - python-3.14
+
+work-dir: /home/nonroot
+
+entrypoint:
+  command: /usr/bin/python3
+
+environment:
+  PYTHONUNBUFFERED: "1"

@@ -1,0 +1,19 @@
+# Repo-wide defaults for every package under packages/.
+#
+# How WORF renders a package's melange spec:
+#   1. start from packages/<name>/package.melange.yaml as written
+#   2. add environment.contents.keyring + repositories from the profile
+#      (the build environment's package source). Specs must NOT set these;
+#      WORF rejects a spec that does.
+#   3. build once per arch below (melange --arch), sign with the WORF key,
+#      publish to apk-worf.
+# packages/<name>/worf.yaml can override profile and archs.
+apiVersion: worf.dev/v1alpha1
+kind: Defaults
+spec:
+  # Where build-time dependencies come from: wolfi | chainguard.
+  # The same profile an image uses, so packages and images agree on versions.
+  profile: wolfi
+
+  # Architectures to build. A package that can't build for one sets its own.
+  archs: [x86_64]

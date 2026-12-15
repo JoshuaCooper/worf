@@ -1,0 +1,24 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: worf-root-ca
+  namespace: cert-manager
+  labels:
+    app.kubernetes.io/part-of: worf
+spec:
+  isCA: true
+  commonName: WORF Root CA
+  subject:
+    organizations:
+      - WORF
+  secretName: worf-root-ca
+  duration: 87600h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: worf-selfsigned-bootstrap

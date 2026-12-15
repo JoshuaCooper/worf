@@ -1,0 +1,121 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: image-build
+  namespace: worf-builds
+  labels:
+    app.kubernetes.io/part-of: worf
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: build-python
+  namespace: worf-builds
+  labels:
+    app.kubernetes.io/part-of: worf
+    worf.dev/image: python
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: worf
+        worf.dev/image: python
+    spec:
+      serviceAccountName: image-build
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: apko
+          image: cgr.dev/chainguard/apko@sha256:4adeae1b18261171fca695c97accfe96d33bcbce55325315d3fbb3ffe440ad37
+          args:
+            - publish
+            - /config/python.apko.yaml
+            - registry.worf-system.svc:5000/worf/python:3.14
+            - --arch=x86_64
+            - --cache-dir=/cache
+            - --sbom-path=/out
+            - --image-refs=/out/refs
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext: &secure
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: keys, mountPath: /keys, readOnly: true }
+            - { name: cache, mountPath: /cache }
+            - { name: tmp, mountPath: /tmp }
+            - { name: out, mountPath: /out }
+            - &trust
+              name: trust
+              mountPath: /etc/ssl/certs/ca-certificates.crt
+              subPath: ca-certificates.crt
+              readOnly: true
+      containers:
+        - name: attach-sbom
+          image: ghcr.io/oras-project/oras@sha256:6ce045ce069a89934d6666b8b49f9c4c0145201bd6de6dbe2aee267814c55468
+          workingDir: /out
+          command: ["/bin/sh", "-euc"]
+          args:
+            - |
+              cat refs
+              ref=""
+              for r in $(cat refs); do
+                if oras manifest fetch --descriptor "$r" | grep -q 'image.index'; then ref=$r; fi
+              done
+              [ -n "$ref" ] || { echo "no index in refs" >&2; exit 1; }
+              repo=${ref%@*}
+              oras attach --artifact-type application/spdx+json \
+                "$ref" sbom-index.spdx.json:application/spdx+json
+              amd64=$(oras resolve --platform linux/amd64 "$ref")
+              oras attach --artifact-type application/spdx+json \
+                "$repo@$amd64" sbom-x86_64.spdx.json:application/spdx+json
+              oras discover "$ref"
+              oras discover "$repo@$amd64"
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext: *secure
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: out, mountPath: /out }
+            - *trust
+      volumes:
+        - name: config
+          configMap:
+            name: python-apko-config
+        - name: keys
+          configMap:
+            name: worf-apk-keys
+        - { name: cache, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+        - { name: out, emptyDir: {} }
+        - name: trust
+          configMap:
+            name: worf-trust

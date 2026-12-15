@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: apk-worf-data
+  namespace: worf-packages
+  labels:
+    app.kubernetes.io/name: apk-worf
+    app.kubernetes.io/part-of: worf
+    worf.dev/apk-role: origin
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

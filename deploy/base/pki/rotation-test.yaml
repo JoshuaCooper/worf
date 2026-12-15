@@ -1,0 +1,21 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: rotation-test
+  namespace: worf-system
+  labels:
+    app.kubernetes.io/part-of: worf
+spec:
+  secretName: rotation-test-tls
+  dnsNames:
+    - rotation-test.worf-system.svc
+  duration: 1h
+  renewBefore: 55m
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: worf-ca

@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: apk-wolfi
+  namespace: worf-system
+  labels:
+    app.kubernetes.io/name: apk-wolfi
+    app.kubernetes.io/part-of: worf
+    worf.dev/apk-role: cache
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: apk-wolfi
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

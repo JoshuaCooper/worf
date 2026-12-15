@@ -1,0 +1,18 @@
+# WORF settings for one package. Only what melange has no field for:
+# name, version, description, license, build and tests all live in
+# package.melange.yaml next to this file.
+apiVersion: worf.dev/v1alpha1
+kind: Package
+metadata:
+  name: hello-worf            # must match the directory name
+  owners: [platform-team]
+spec:
+  # When WORF builds this package:
+  #   on-change  build when this directory changes AND package.version/epoch
+  #              is new. Publishing an existing version-epoch is refused;
+  #              bump epoch to ship a rebuild.
+  #   manual     only when asked.
+  rebuild: on-change
+  # Optional overrides of defaults.yaml:
+  # profile: wolfi
+  # archs: [x86_64]

@@ -1,0 +1,33 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: worf-packages
+  labels:
+    app.kubernetes.io/part-of: worf
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: apk-worf
+  namespace: worf-packages
+  labels:
+    app.kubernetes.io/part-of: worf
+spec:
+  podSelector:
+    matchLabels:
+      worf.dev/apk-role: origin
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: worf-system
+          podSelector:
+            matchLabels:
+              worf.dev/apk-role: frontend
+      ports:
+        - { protocol: TCP, port: 8080 }

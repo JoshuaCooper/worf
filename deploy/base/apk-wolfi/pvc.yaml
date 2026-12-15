@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: apk-wolfi-cache
+  namespace: worf-system
+  labels:
+    app.kubernetes.io/name: apk-wolfi
+    app.kubernetes.io/part-of: worf
+    worf.dev/apk-role: cache
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi

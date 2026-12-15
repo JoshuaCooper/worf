@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: apko-smoke
+  namespace: worf-builds
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: apko-smoke
+  namespace: worf-builds
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: apko-smoke
+    spec:
+      serviceAccountName: apko-smoke
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: apko
+          image: cgr.dev/chainguard/apko@sha256:4adeae1b18261171fca695c97accfe96d33bcbce55325315d3fbb3ffe440ad37
+          args:
+            - publish
+            - /config/hello.apko.yaml
+            - registry.worf-system.svc:5000/worf/hello:smoke
+            - --arch=x86_64
+            - --cache-dir=/cache
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: keys,   mountPath: /keys, readOnly: true }
+            - { name: cache,  mountPath: /cache }
+            - { name: tmp,    mountPath: /tmp }
+            - name: trust
+              mountPath: /etc/ssl/certs/ca-certificates.crt
+              subPath: ca-certificates.crt
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: apko-smoke-config
+        - name: keys
+          configMap:
+            name: worf-apk-keys
+        - name: trust
+          configMap:
+            name: worf-trust
+        - { name: cache, emptyDir: {} }
+        - { name: tmp,   emptyDir: {} }

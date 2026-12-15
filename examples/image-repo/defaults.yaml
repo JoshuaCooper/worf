@@ -1,0 +1,40 @@
+# Repo-wide defaults for every image under images/.
+#
+# How WORF renders an image's apko spec:
+#   1. start from spec.apko below
+#   2. each TOP-LEVEL key in images/<name>/image.apko.yaml REPLACES the
+#      default whole (no deep merge). e.g. nginx sets its own `accounts:`
+#      (user nginx:65532) and the nonroot default below is dropped.
+#   3. add keyring + repositories from the profile. Images must NOT set
+#      these; WORF rejects a spec that does.
+# images/<name>/worf.yaml can override profile, repositoryPrefix, variants.
+apiVersion: worf.dev/v1alpha1
+kind: Defaults
+spec:
+  # Package source: wolfi | chainguard. Picks keyring + repositories.
+  profile: wolfi
+
+  # Registry path prefix: image `python` lands at <registry>/worf/python.
+  repositoryPrefix: worf
+
+  # Extra builds made from the same rendered spec.
+  variants:
+    dev:
+      enabled: true          # an image opts out with variants.dev.enabled: false
+      tagSuffix: -dev        # 3.14 -> 3.14-dev
+      # Same package versions as the prod build, plus debugging tools
+      # (Chainguard's dev list). Images add more with extraPackages.
+      extraPackages: [apk-tools, bash, busybox, git, wget]
+
+  # Default apko keys.
+  apko:
+    archs: [x86_64]
+    accounts:
+      groups:
+        - groupname: nonroot
+          gid: 65532
+      users:
+        - username: nonroot
+          uid: 65532
+          gid: 65532
+      run-as: "65532"

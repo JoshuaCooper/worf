@@ -1,0 +1,32 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: apk-signing-selfsigned
+  namespace: worf-packages
+  labels:
+    app.kubernetes.io/part-of: worf
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: worf-apk-signing
+  namespace: worf-packages
+  labels:
+    app.kubernetes.io/part-of: worf
+spec:
+  secretName: worf-apk-signing
+  commonName: WORF APK signing
+  duration: 87600h
+  renewBefore: 720h
+  usages: [digital signature]
+  privateKey:
+    algorithm: RSA
+    size: 4096
+    encoding: PKCS1
+    rotationPolicy: Never
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: apk-signing-selfsigned
